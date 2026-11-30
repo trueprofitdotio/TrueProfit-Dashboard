@@ -2,10 +2,11 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import { supabaseClient } from '../services/supabaseClient';
-import { DateRange, Video, VideoPerformanceData, TrendlineData, Kol, OverviewStats, PRODUCTS, DEFAULT_PRODUCT } from '../types';
+import { DateRange, Video, VideoPerformanceData, TrendlineData, Kol, OverviewStats, DEFAULT_PRODUCT } from '../types';
 import DateRangePicker from './DateRangePicker';
 import KOLCell from './KOLCell';
 import { getYouTubeVideoId } from '../services/youtubeService';
+import ProductSwitch from './ProductSwitch';
 import { PALETTE, CHART_INK, CHART_FONT } from '../constants';
 import { 
     getPresetDateRange, 
@@ -337,8 +338,8 @@ interface FiltersProps {
     kolsList: Kol[];
     selectedKolId: string;
     setSelectedKolId: (id: string) => void;
-    selectedProduct: string;
-    setSelectedProduct: (product: string) => void;
+    product: string;
+    onProductChange: (product: string) => void;
 }
 
 const Filters: React.FC<FiltersProps> = ({ 
@@ -353,45 +354,18 @@ const Filters: React.FC<FiltersProps> = ({
     kolsList,
     selectedKolId,
     setSelectedKolId,
-    selectedProduct,
-    setSelectedProduct
+    product,
+    onProductChange
 }) => {
     const handlePresetSelect = (preset: string) => setDateRange(getPresetDateRange(preset));
     const handleRangeChange = (range: { from: Date; to: Date }) => setDateRange({ from: range.from, to: range.to});
 
     return (
         <div className="influencer-filters card p-6 space-y-6">
-             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
+             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 items-end">
                 <div className="md:col-span-2 lg:col-span-2">
                     <label className="tp-field-label">Time range</label>
                     <DateRangePicker value={dateRange} onChange={handleRangeChange} onPresetSelect={handlePresetSelect} />
-                </div>
-                {/* Product.
-
-                    The same select the KOL filter uses, because it answers the
-                    same kind of question — narrow this view to one slice —
-                    and a second kind of control beside it would say the two
-                    were different in a way they are not. */}
-                <div>
-                    <label className="tp-field-label">Product</label>
-                    <div className="relative">
-                        <select
-                            value={selectedProduct}
-                            onChange={(e) => setSelectedProduct(e.target.value)}
-                            data-filter-select
-                            className="filter-select tp-filter-trigger w-full appearance-none pr-9 text-[13px]"
-                        >
-                            <option value="">All products</option>
-                            {PRODUCTS.map((product) => (
-                                <option key={product} value={product}>
-                                    {product}
-                                </option>
-                            ))}
-                        </select>
-                        <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-[var(--tp-faint)]">
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" /></svg>
-                        </div>
-                    </div>
                 </div>
                 <div>
                     <label className="tp-field-label">KOL</label>
@@ -414,7 +388,16 @@ const Filters: React.FC<FiltersProps> = ({
                         </div>
                     </div>
                 </div>
-                <div className="self-end">
+                {/* The product switch, not a product field: the two filters to
+                    its left narrow a report, while this says which product is
+                    being reported on at all. It carries no "All products"
+                    option for the same reason — the figures below are one
+                    product's or they are nobody's. */}
+                <div>
+                    <label className="tp-field-label">Product</label>
+                    <ProductSwitch value={product} onChange={onProductChange} label="Product reported on" />
+                </div>
+                <div>
                      <button onClick={onFetch} disabled={loading} className="primary-btn h-10 w-full rounded-[3px] bg-[var(--accent-color)] px-6 text-[13px] font-semibold text-[var(--tp-on-accent)]">
                         {loading ? 'Loading…' : 'Get performance'}
                     </button>
@@ -894,14 +877,20 @@ const TrendlineChart: React.FC<{ points: { at: Date; views: number }[] }> = ({ p
 };
 
 // --- MAIN COMPONENT ---
-const InfluencerPerformance: React.FC = () => {
+interface InfluencerPerformanceProps {
+    /** The product the workspace is set to. Every figure here is this
+     *  product's; there is no combined view. */
+    product: string;
+    onProductChange: (product: string) => void;
+}
+
+const InfluencerPerformance: React.FC<InfluencerPerformanceProps> = ({ product, onProductChange }) => {
     const [dateRange, setDateRange] = useState<DateRange>(getPresetDateRange('This Month'));
     const [loading, setLoading] = useState(false);
     const [isTrendlineLoading, setIsTrendlineLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [kolsList, setKolsList] = useState<Kol[]>([]);
     const [selectedKolId, setSelectedKolId] = useState<string>('');
-    const [selectedProduct, setSelectedProduct] = useState<string>('');
     /* Which product each video belongs to, keyed by its URL and by its
        YouTube id — both, because a deal's reported link and the stored
        `video_url` are typed by different people and rarely match character
@@ -1099,7 +1088,7 @@ const InfluencerPerformance: React.FC = () => {
         
         const inScope = (v: VideoPerformanceData) =>
             (!selectedKolId || v.kol_id === selectedKolId) &&
-            (!selectedProduct || productOfVideo(v) === selectedProduct);
+            productOfVideo(v) === product;
 
         const previousFiltered = rawPreviousData.filter(inScope);
 
@@ -1196,7 +1185,7 @@ const InfluencerPerformance: React.FC = () => {
             kolPerformance: aggregatedKolData,
             overviewStats: { current: currentStats, previous: prevStats, vsDateRange: currentPrevDateRange }
         };
-    }, [rawCurrentData, rawPreviousData, selectedKolId, selectedProduct, productOfVideo, dateRange, prevDateRange]);
+    }, [rawCurrentData, rawPreviousData, selectedKolId, product, productOfVideo, dateRange, prevDateRange]);
 
     const { recentVideos, topPerformingVideos } = React.useMemo(() => {
         const recentVids = [...filteredVideos].sort((a, b) => new Date(b.released_date).getTime() - new Date(a.released_date).getTime()).slice(0, 10);
@@ -1221,8 +1210,8 @@ const InfluencerPerformance: React.FC = () => {
                         kolsList={kolsList}
                         selectedKolId={selectedKolId}
                         setSelectedKolId={setSelectedKolId}
-                        selectedProduct={selectedProduct}
-                        setSelectedProduct={setSelectedProduct}
+                        product={product}
+                        onProductChange={onProductChange}
                     />
                     {loading && <Loader />}
                     {error && <div className="card flex items-start gap-2.5 p-4 text-[13px] font-medium text-[var(--tp-danger)] animate-in fade-in duration-300" role="alert"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--tp-danger)]" /><span>{error}</span></div>}

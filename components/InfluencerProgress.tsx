@@ -2,7 +2,8 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { supabaseClient } from '../services/supabaseClient';
 import KOLCell, { KolData } from './KOLCell';
-import { PRODUCTS, DEFAULT_PRODUCT } from '../types';
+import { DEFAULT_PRODUCT } from '../types';
+import ProductSwitch from './ProductSwitch';
 import { fetchYouTubeChannelDetails, getYouTubeVideoId, fetchYouTubeVideoDetails } from '../services/youtubeService';
 import { 
     Calendar, Filter, Search, ArrowUpDown, Plus, Trash2, Edit2, Check,
@@ -483,7 +484,14 @@ const MiniCalendarPicker: React.FC<MiniCalendarPickerProps> = ({ initialDate, on
     );
 };
 
-const InfluencerProgress: React.FC = () => {
+interface InfluencerProgressProps {
+    /** The product the workspace is set to. Every deal shown is this one's,
+     *  and a deal created here is filed under it. */
+    product: string;
+    onProductChange: (product: string) => void;
+}
+
+const InfluencerProgress: React.FC<InfluencerProgressProps> = ({ product, onProductChange }) => {
     const [collaborations, setCollaborations] = useState<CollaborationRow[]>([]);
     const [allKols, setAllKols] = useState<KolData[]>([]);
     const [loading, setLoading] = useState(true);
@@ -535,10 +543,6 @@ const InfluencerProgress: React.FC = () => {
        video should do. */
     const [selectedStatuses, setSelectedStatuses] = useState<string[]>([]);
     const [showStatusFilterPopover, setShowStatusFilterPopover] = useState(false);
-    /* Same contract as the status filter: empty means every product, so a
-       deal cannot leave the table because its product was never ticked. */
-    const [selectedProducts, setSelectedProducts] = useState<string[]>([]);
-    const [showProductFilterPopover, setShowProductFilterPopover] = useState(false);
     const [sortField, setSortField] = useState<SortField>('start_month');
     const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
 
@@ -555,7 +559,7 @@ const InfluencerProgress: React.FC = () => {
     // Sticky Popover states: anchored to specific row and cell type
     const [activePopover, setActivePopover] = useState<{
         rowId: string;
-        type: 'date' | 'product' | 'progress' | 'payment' | 'videos' | 'package' | 'count' | 'agreement';
+        type: 'date' | 'progress' | 'payment' | 'videos' | 'package' | 'count' | 'agreement';
         anchorRect?: DOMRect;
     } | null>(null);
 
@@ -574,14 +578,12 @@ const InfluencerProgress: React.FC = () => {
     const [fetchingYt, setFetchingYt] = useState(false);
     const [fetchedKolData, setFetchedKolData] = useState<KolData | null>(null);
 
-    const [newProduct, setNewProduct] = useState<string>(DEFAULT_PRODUCT);
     const [newStartMonth, setNewStartMonth] = useState('');
     const [newPackage, setNewPackage] = useState('');
     const [showModalCalendar, setShowModalCalendar] = useState(false);
 
     const popoverRef = useRef<HTMLDivElement>(null);
     const statusFilterRef = useRef<HTMLDivElement>(null);
-    const productFilterRef = useRef<HTMLDivElement>(null);
     const tableContainerRef = useRef<HTMLDivElement>(null);
 
     const fetchData = async () => {
@@ -774,9 +776,6 @@ const InfluencerProgress: React.FC = () => {
             if (statusFilterRef.current && !statusFilterRef.current.contains(e.target as Node)) {
                 setShowStatusFilterPopover(false);
             }
-            if (productFilterRef.current && !productFilterRef.current.contains(e.target as Node)) {
-                setShowProductFilterPopover(false);
-            }
         };
         document.addEventListener('mousedown', handleClickOutside);
         return () => {
@@ -859,7 +858,7 @@ const InfluencerProgress: React.FC = () => {
     const openPopover = (
         e: React.MouseEvent, 
         row: CollaborationRow, 
-        type: 'date' | 'product' | 'progress' | 'payment' | 'videos' | 'package' | 'count' | 'agreement'
+        type: 'date' | 'progress' | 'payment' | 'videos' | 'package' | 'count' | 'agreement'
     ) => {
         e.stopPropagation();
         const targetElement = e.currentTarget as HTMLElement;
@@ -1087,7 +1086,7 @@ const InfluencerProgress: React.FC = () => {
                 .from('collaborations')
                 .insert({
                     kol_id: kolIdToUse,
-                    product: newProduct,
+                    product,
                     start_month: newStartMonth || formatDateDisplay(new Date().toISOString()),
                     total_package: newPackage,
                     progress_status: 'Not Started',
@@ -1103,7 +1102,6 @@ const InfluencerProgress: React.FC = () => {
             setNewKolId('');
             setYtChannelUrlInput('');
             setFetchedKolData(null);
-            setNewProduct(DEFAULT_PRODUCT);
             setNewStartMonth('');
             setNewPackage('');
             fetchData();
@@ -1134,11 +1132,11 @@ const InfluencerProgress: React.FC = () => {
         .filter(c => {
             const kolName = (c.kols?.name || '').toLowerCase();
             const tag = (c.progress_status || 'Not Started').trim().toLowerCase();
-            const product = c.product || DEFAULT_PRODUCT;
+            const dealProduct = c.product || DEFAULT_PRODUCT;
 
             const matchesSearch = !searchQuery || kolName.includes(searchQuery.toLowerCase());
             const matchesStatus = selectedStatuses.length === 0 || selectedStatuses.some(s => s.trim().toLowerCase() === tag);
-            const matchesProduct = selectedProducts.length === 0 || selectedProducts.includes(product);
+            const matchesProduct = dealProduct === product;
 
             return matchesSearch && matchesStatus && matchesProduct;
         })
@@ -1202,8 +1200,13 @@ const InfluencerProgress: React.FC = () => {
                         with the number of deals currently in it. */}
                     {(() => {
                         const allActiveStatuses = allAvailableTags;
+                        // Counted within the product on screen: a number beside a
+                        // status that the table cannot show would be a number about
+                        // somebody else's deals.
                         const countFor = (t: string) =>
-                            collaborations.filter(c => (c.progress_status || '') === t).length;
+                            collaborations.filter(c =>
+                                (c.product || DEFAULT_PRODUCT) === product && (c.progress_status || '') === t
+                            ).length;
                         const isAll = selectedStatuses.length === 0 || selectedStatuses.length === allActiveStatuses.length;
                         const shown = selectedStatuses.slice(0, 2);
 
@@ -1294,97 +1297,27 @@ const InfluencerProgress: React.FC = () => {
                         );
                     })()}
 
-                    {/* Product filter.
-
-                        Same shape as the status filter beside it: a trigger
-                        that says what is on without being opened, and a menu
-                        that draws each product exactly as the table draws it,
-                        with the number of deals currently in it. Two controls
-                        doing the same job should not be two different
-                        controls. */}
-                    {(() => {
-                        const countFor = (prod: string) =>
-                            collaborations.filter(c => (c.product || DEFAULT_PRODUCT) === prod).length;
-                        const isAll = selectedProducts.length === 0 || selectedProducts.length === PRODUCTS.length;
-
-                        return (
-                            <div className="relative" ref={productFilterRef}>
-                                <button
-                                    type="button"
-                                    onClick={() => setShowProductFilterPopover(!showProductFilterPopover)}
-                                    aria-expanded={showProductFilterPopover}
-                                    className="tp-filter-trigger flex items-center gap-2 text-[13px]"
-                                >
-                                    <span className="text-[var(--tp-muted)]">Product</span>
-                                    {isAll ? (
-                                        <span className="font-medium text-[var(--tp-ink)]">All</span>
-                                    ) : (
-                                        <span className="flex items-center gap-1">
-                                            {selectedProducts.map(prod => (
-                                                <span key={prod} className="tp-chip !h-[20px] !text-[11px]">{prod}</span>
-                                            ))}
-                                        </span>
-                                    )}
-                                    <ChevronRight className={`h-3.5 w-3.5 shrink-0 text-[var(--tp-faint)] transition-transform ${showProductFilterPopover ? 'rotate-90' : ''}`} />
-                                </button>
-
-                                {showProductFilterPopover && (
-                                    <div className="tp-filter-menu absolute left-0 top-full z-50 mt-1 w-[240px] p-2">
-                                        <div className="flex items-center justify-between gap-2 px-1 pb-2">
-                                            <span className="text-[11px] font-semibold text-[var(--tp-muted)]">Show deals for</span>
-                                            <button
-                                                type="button"
-                                                onClick={() => setSelectedProducts([])}
-                                                className="text-[11px] font-medium text-[var(--tp-muted)] hover:underline"
-                                            >
-                                                Clear
-                                            </button>
-                                        </div>
-
-                                        <div className="space-y-0.5 border-t border-[var(--tp-rule)] pt-2">
-                                            {PRODUCTS.map(prod => {
-                                                const on = selectedProducts.includes(prod);
-                                                const n = countFor(prod);
-                                                return (
-                                                    <label
-                                                        key={prod}
-                                                        className={`flex cursor-pointer items-center justify-between gap-2 rounded-[3px] px-1.5 py-1 transition-colors ${on ? 'bg-[var(--tp-pen-wash)]' : 'hover:bg-[var(--tp-surface-hover)]'}`}
-                                                    >
-                                                        <span className="flex min-w-0 items-center gap-2">
-                                                            <input
-                                                                type="checkbox"
-                                                                checked={on}
-                                                                onChange={() => setSelectedProducts(
-                                                                    on ? selectedProducts.filter(x => x !== prod) : [...selectedProducts, prod]
-                                                                )}
-                                                                className="h-3.5 w-3.5 shrink-0 accent-[var(--tp-pen)]"
-                                                            />
-                                                            <span className="tp-chip !h-[20px] !text-[11px]">{prod}</span>
-                                                        </span>
-                                                        <span className={`tp-num shrink-0 text-[11.5px] ${n > 0 ? 'text-[var(--tp-muted)]' : 'text-[var(--tp-faint)]'}`}>
-                                                            {n}
-                                                        </span>
-                                                    </label>
-                                                );
-                                            })}
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-                        );
-                    })()}
                 </div>
 
-                <button 
-                    onClick={() => {
-                        setShowAddModal(true);
-                        setNewStartMonth(formatDateDisplay(new Date().toISOString()));
-                    }}
-                    className="primary-btn flex h-10 w-fit shrink-0 items-center justify-center gap-1.5 rounded-[3px] bg-[var(--accent-color)] px-5 text-[13px] font-semibold text-[var(--tp-on-accent)]"
-                >
-                    <Plus className="w-4 h-4" />
-                    <span>Add new deal</span>
-                </button>
+                {/* The product switch sits with Add new deal rather than
+                    with the search and status controls, because it is not a
+                    filter: those narrow what is already on screen, while this
+                    says which product the screen is about — including the
+                    deal the button beside it creates. */}
+                <div className="flex items-center gap-3">
+                    <ProductSwitch value={product} onChange={onProductChange} label="Product shown" />
+
+                    <button
+                        onClick={() => {
+                            setShowAddModal(true);
+                            setNewStartMonth(formatDateDisplay(new Date().toISOString()));
+                        }}
+                        className="primary-btn flex h-10 w-fit shrink-0 items-center justify-center gap-1.5 rounded-[3px] bg-[var(--accent-color)] px-5 text-[13px] font-semibold text-[var(--tp-on-accent)]"
+                    >
+                        <Plus className="w-4 h-4" />
+                        <span>Add new deal</span>
+                    </button>
+                </div>
             </div>
 
             {/* Table Layout */}
@@ -1404,7 +1337,6 @@ const InfluencerProgress: React.FC = () => {
                                     <ArrowUpDown className="h-3 w-3 shrink-0 text-[var(--tp-faint)]" />
                                 </div>
                             </th>
-                            <th className="min-w-[120px]">Product</th>
                             <th onClick={() => handleSort('progress_status')} className="min-w-[160px] cursor-pointer hover:text-[var(--tp-ink)]">
                                 <div className="flex items-center gap-1">
                                     <span>Status</span>
@@ -1433,9 +1365,9 @@ const InfluencerProgress: React.FC = () => {
                     </thead>
                     <tbody>
                         {loading ? (
-                            <tr><td colSpan={12}><div className="tp-empty"><span className="tp-skeleton h-3.5 w-48" /></div></td></tr>
+                            <tr><td colSpan={11}><div className="tp-empty"><span className="tp-skeleton h-3.5 w-48" /></div></td></tr>
                         ) : processedCollaborations.length === 0 ? (
-                            <tr><td colSpan={12}><div className="tp-empty"><p className="tp-empty-title">No deals match this view</p><p className="tp-empty-body">Clear the search, or widen the product or status filter, to see the rest of the collaborations.</p></div></td></tr>
+                            <tr><td colSpan={11}><div className="tp-empty"><p className="tp-empty-title">No deals match this view</p><p className="tp-empty-body">Clear the search or widen the status filter to see the rest of this product's collaborations.</p></div></td></tr>
                         ) : (
                             processedCollaborations.map(c => {
                                 const totalPkgNum = parsePackageNumber(c.total_package);
@@ -1464,22 +1396,7 @@ const InfluencerProgress: React.FC = () => {
                                             <KOLCell kol={c.kols} />
                                         </td>
 
-                                        {/* 3. Product Column
-                                            A product is a category, not a state, so it takes the
-                                            neutral chip — the same one a platform name takes.
-                                            Giving each product a hue would spend a semantic colour
-                                            on something that carries no judgement. */}
-                                        <td className="px-4 py-3 whitespace-nowrap">
-                                            <button
-                                                onClick={e => openPopover(e, c, 'product')}
-                                                title="Click to change which product this deal is for"
-                                                className="rounded-[3px] border border-transparent p-0.5 transition-colors hover:border-[var(--tp-rule)] hover:bg-[var(--tp-surface-hover)]"
-                                            >
-                                                <span className="tp-chip">{c.product || DEFAULT_PRODUCT}</span>
-                                            </button>
-                                        </td>
-
-                                        {/* 4. Progress Status Column */}
+                                        {/* 3. Progress Status Column */}
                                         <td className="px-4 py-3 whitespace-nowrap">
                                             <span
                                                 className={`tp-chip ${getProgressTagStyle(c.progress_status)}`}
@@ -1489,7 +1406,7 @@ const InfluencerProgress: React.FC = () => {
                                             </span>
                                         </td>
 
-                                        {/* 5. Package Column (Moved to LEFT of Payment Progress) */}
+                                        {/* 4. Package Column (Moved to LEFT of Payment Progress) */}
                                         <td className="px-4 py-3 text-right font-medium text-[var(--tp-ink)] whitespace-nowrap">
                                             <button 
                                                 onClick={e => openPopover(e, c, 'package')}
@@ -1500,7 +1417,7 @@ const InfluencerProgress: React.FC = () => {
                                             </button>
                                         </td>
 
-                                        {/* 6. Payment Progress Column
+                                        {/* 5. Payment Progress Column
                                             The denominator is deliberately absent: Package sits in the
                                             very next column to the left, so "$8,500 / $10,000 paid"
                                             printed the same figure twice and was what overflowed the
@@ -1514,7 +1431,7 @@ const InfluencerProgress: React.FC = () => {
                                             />
                                         </td>
 
-                                        {/* 7. Content Progress Column */}
+                                        {/* 6. Content Progress Column */}
                                         <td className="px-4 py-3 min-w-[150px]">
                                             {(() => {
                                                 const recordedCount = c.videosList?.length || 0;
@@ -1532,7 +1449,7 @@ const InfluencerProgress: React.FC = () => {
                                             })()}
                                         </td>
 
-                                        {/* 8. Reported Videos Column (Shrink to 4 links max + "+XX more ▼" toggle)
+                                        {/* 7. Reported Videos Column (Shrink to 4 links max + "+XX more ▼" toggle)
                                             Its row metrics — the 8px box inset, the 24px rows, the 6px
                                             gaps — are mirrored by the Released date column next door, so
                                             each date sits on the same baseline as the video it belongs to.
@@ -1584,7 +1501,7 @@ const InfluencerProgress: React.FC = () => {
                                             </div>
                                         </td>
 
-                                        {/* 9. Released Date Column — one date per reported video.
+                                        {/* 8. Released Date Column — one date per reported video.
                                             It used to print c.released_date, which is only the newest
                                             date rolled up onto the row, so a deal with five videos showed
                                             one date and gave no way to tell which video it belonged to. */}
@@ -1611,7 +1528,7 @@ const InfluencerProgress: React.FC = () => {
                                             </div>
                                         </td>
 
-                                        {/* 10. Latest views — one figure per reported video, on the
+                                        {/* 9. Latest views — one figure per reported video, on the
                                             same row metrics as the two columns before it so a video,
                                             its release date and its view count sit on one line. The
                                             number is whatever the view-count worker last recorded;
@@ -1717,43 +1634,7 @@ const InfluencerProgress: React.FC = () => {
                         />
                     )}
 
-                    {/* 2. Product Popover
-
-                        Two products, no free text and nothing to add: unlike
-                        the status tags below, the vocabulary is fixed by a
-                        check constraint in the database, so a picker that
-                        could invent a third value would only invent a value
-                        the insert would reject. */}
-                    {activePopover.type === 'product' && (
-                        <div className="space-y-3" onClick={e => e.stopPropagation()}>
-                            <div className="flex justify-between items-center pb-2 border-b border-[var(--tp-rule)]">
-                                <span className="font-semibold text-xs text-[var(--tp-ink)]">Product</span>
-                                <button onClick={() => setActivePopover(null)} className="text-[var(--tp-meta)] hover:text-[var(--tp-muted)]"><X className="w-4 h-4" /></button>
-                            </div>
-
-                            <div className="space-y-1.5">
-                                {PRODUCTS.map(prod => {
-                                    const current = (collaborations.find(c => c.id === activePopover.rowId)?.product || DEFAULT_PRODUCT) === prod;
-                                    return (
-                                        <button
-                                            key={prod}
-                                            onClick={() => updateCollaborationField(activePopover.rowId, 'product', prod)}
-                                            className={`flex w-full items-center justify-between gap-2 rounded-[4px] p-1 transition-colors ${current ? 'bg-[var(--tp-pen-wash)]' : 'hover:bg-[var(--tp-surface-sunken)]'}`}
-                                        >
-                                            <span className="tp-chip">{prod}</span>
-                                            {current && <Check className="mr-1 h-3.5 w-3.5 shrink-0 text-[var(--tp-pen)]" />}
-                                        </button>
-                                    );
-                                })}
-                            </div>
-
-                            <p className="border-t border-[var(--tp-rule)] pt-2 text-[11px] leading-snug text-[var(--tp-meta)]">
-                                A deal is for one product. A creator working on both holds one deal for each.
-                            </p>
-                        </div>
-                    )}
-
-                    {/* 3. Status Tag Popover (With Hover Edit/Delete Action Icons) */}
+                    {/* 2. Status Tag Popover (With Hover Edit/Delete Action Icons) */}
                     {activePopover.type === 'progress' && (
                         <div className="space-y-3" onClick={e => e.stopPropagation()}>
                             <div className="flex justify-between items-center pb-2 border-b border-[var(--tp-rule)]">
@@ -1851,7 +1732,7 @@ const InfluencerProgress: React.FC = () => {
                         </div>
                     )}
 
-                    {/* 4. Actual Spent (Payment) Popover */}
+                    {/* 3. Actual Spent (Payment) Popover */}
                     {activePopover.type === 'payment' && (
                         <div className="space-y-3">
                             <div className="flex justify-between items-center pb-2 border-b border-[var(--tp-rule)]">
@@ -1886,7 +1767,7 @@ const InfluencerProgress: React.FC = () => {
                         </div>
                     )}
 
-                    {/* 5. Package Amount Popover */}
+                    {/* 4. Package Amount Popover */}
                     {activePopover.type === 'package' && (
                         <div className="space-y-3">
                             <div className="flex justify-between items-center pb-2 border-b border-[var(--tp-rule)]">
@@ -1921,7 +1802,7 @@ const InfluencerProgress: React.FC = () => {
                         </div>
                     )}
 
-                    {/* 6. Agreed Content Count Popover */}
+                    {/* 5. Agreed Content Count Popover */}
                     {activePopover.type === 'count' && (
                         <div className="space-y-3">
                             <div className="flex justify-between items-center pb-2 border-b border-[var(--tp-rule)]">
@@ -1956,7 +1837,7 @@ const InfluencerProgress: React.FC = () => {
                         </div>
                     )}
 
-                    {/* 7. Videos Manager Popover */}
+                    {/* 6. Videos Manager Popover */}
                     {activePopover.type === 'videos' && (
                         <div className="space-y-3">
                             <div className="flex justify-between items-center pb-2 border-b border-[var(--tp-rule)]">
@@ -2045,7 +1926,7 @@ const InfluencerProgress: React.FC = () => {
                         </div>
                     )}
 
-                    {/* 8. Agreement Documents Popover */}
+                    {/* 7. Agreement Documents Popover */}
                     {activePopover.type === 'agreement' && (
                         <div className="space-y-3">
                             <div className="flex justify-between items-center pb-2 border-b border-[var(--tp-rule)]">
@@ -2250,33 +2131,14 @@ const InfluencerProgress: React.FC = () => {
                                 </div>
                             )}
 
-                            {/* Product.
-
-                                Asked at creation rather than defaulted and
-                                corrected later: the package and the agreed
-                                content count entered on this form are the
-                                terms of a deal for one specific product. */}
-                            <div className="space-y-1.5">
-                                <label className="block text-xs font-semibold text-[var(--tp-ink-2)]">
-                                    Product
-                                </label>
-                                <div className="flex rounded-[4px] bg-[var(--tp-surface-hover)] p-1">
-                                    {PRODUCTS.map(prod => (
-                                        <button
-                                            key={prod}
-                                            type="button"
-                                            onClick={() => setNewProduct(prod)}
-                                            className={`flex-1 rounded-[4px] py-1.5 text-xs font-medium transition-all ${
-                                                newProduct === prod
-                                                    ? 'bg-white text-[var(--tp-ink)]'
-                                                    : 'text-[var(--tp-muted)] hover:text-[var(--tp-ink)]'
-                                            }`}
-                                        >
-                                            {prod}
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
+                            {/* Which product this deal will be filed under is not
+                                asked again here — the switch behind this dialog
+                                already answered it. It is stated, because filing a
+                                deal under the wrong product is not visible from
+                                anywhere else once it is saved. */}
+                            <p className="rounded-[4px] bg-[var(--tp-surface-sunken)] px-3 py-2 text-[11.5px] text-[var(--tp-muted)]">
+                                Filed under <span className="font-semibold text-[var(--tp-ink)]">{product}</span>, the product this workspace is set to.
+                            </p>
 
                             {/* Collab Started Date & Package Amount Inputs */}
                             <div className="grid grid-cols-2 gap-4">

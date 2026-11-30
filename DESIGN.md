@@ -260,6 +260,8 @@ On mobile the app bar stacks brand over navigation, the readout strip folds to t
 
 The workspaces are a **channel selector**: one instrument, several channels, one live at a time. A ruled frame with hairline dividers holds the segments; the selected one is filled with the pen and carries white type. The **workspace sub-rail** (Influencer's own views) stays subordinate and keeps a quiet 2px pen underline — two framed controls stacked would read as one nested inside another.
 
+**The product switch** scopes the Influencer workspace. It is a segmented track — a sunken rail at 3px, the live option raised on `surface` with the single elevation step — the same control the affiliate view ranks its small multiples by, and it is the only place a product is chosen. It sits beside the action it governs, Add new deal on Progress and Get performance on the Dashboard, not among the filters: a filter narrows what is on screen, while this says what the screen is about, including the deal the button next to it creates. One option is always lit and there is no "all products" state, because a figure that adds two products together answers a question nobody asked.
+
 ### Sheets
 
 `card` / `tp-sheet` is the reading surface: white, 4px radius, 1px `rule-panel` edge, flat elevation. `tp-sheet-flush` clips its content to that radius. `tp-inset` is the only nested container: `surface-sunken`, 3px radius, 1px `rule`.
@@ -280,7 +282,7 @@ Primary: pen fill, white label, 3px radius, 34px tall, flat elevation, darkening
 
 ### Chips
 
-`tp-chip` is the single classification form: 24px tall, 2px radius, 12px/500, a hairline edge and a soft field. Variants are `positive`, `danger`, `warning`, `info`, `accent`, and a neutral default. Status, tier, product and platform tags all use it — there is no second badge shape, and a name that only says which thing this is, a product or a platform, takes the neutral chip rather than borrowing a semantic colour.
+`tp-chip` is the single classification form: 24px tall, 2px radius, 12px/500, a hairline edge and a soft field. Variants are `positive`, `danger`, `warning`, `info`, `accent`, and a neutral default. Status, tier and platform tags all use it — there is no second badge shape, and a platform name takes the neutral chip rather than borrowing a semantic colour.
 
 **Deal status is a derived ladder, not a free-text field.** `Not Started` → `In Progress` → `Nth Content Aired` → `All Content Aired` → `All Done`, computed from the reported videos and the payment progress every time it renders. The aired rungs warm from yellow through orange to violet as a deal approaches its agreed count (`tp-chip-aired-1` … `-5`, then `tp-chip-aired-all`), so progress is readable down a column without stopping to read each label. Every rung keeps dark text on a pale field, so the hue carries position and never contrast.
 

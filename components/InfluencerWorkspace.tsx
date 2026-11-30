@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import InfluencerPerformance from './InfluencerPerformance';
 import InfluencerProgress from './InfluencerProgress';
+import { PRODUCTS, DEFAULT_PRODUCT } from '../types';
 
 type SubTab = 'dashboard' | 'progress';
+
+const PRODUCT_STORAGE_KEY = 'tp_influencer_product';
 
 const parseSubTabFromUrl = (): SubTab => {
     try {
@@ -14,17 +17,46 @@ const parseSubTabFromUrl = (): SubTab => {
                 return sub;
             }
         }
-    } catch (e) {}
+    } catch {
+        /* A window without history or location: the default view stands. */
+    }
     return 'dashboard';
+};
+
+/* The product the whole workspace is about. It lives here, above both views,
+   for two reasons: the switch appears in each of them and they must agree,
+   and moving between Dashboard and Progress should not quietly change which
+   product you are reading. It survives a reload too — which product someone
+   works on is a standing fact about their week, not a per-visit choice. */
+const readStoredProduct = (): string => {
+    try {
+        const saved = localStorage.getItem(PRODUCT_STORAGE_KEY);
+        if (saved && (PRODUCTS as readonly string[]).includes(saved)) return saved;
+    } catch {
+        /* Storage can be blocked; the default product stands. */
+    }
+    return DEFAULT_PRODUCT;
 };
 
 const InfluencerWorkspace: React.FC = () => {
     const [activeTab, setActiveTabState] = useState<SubTab>(parseSubTabFromUrl);
+    const [product, setProductState] = useState<string>(readStoredProduct);
+
+    const handleProductChange = (next: string) => {
+        setProductState(next);
+        try {
+            localStorage.setItem(PRODUCT_STORAGE_KEY, next);
+        } catch {
+            /* Storage can be blocked; the switch still works for this visit. */
+        }
+    };
 
     const updateUrlSubtab = (subtab: SubTab) => {
         try {
             window.history.pushState({}, '', `/influencer/${subtab}`);
-        } catch (e) {}
+        } catch {
+            /* No history API: the view still changes, the URL does not. */
+        }
     };
 
     const handleSelectTab = (tabId: SubTab) => {
@@ -47,12 +79,11 @@ const InfluencerWorkspace: React.FC = () => {
 
     const renderContent = () => {
         switch (activeTab) {
-            case 'dashboard':
-                return <InfluencerPerformance />;
             case 'progress':
-                return <InfluencerProgress />;
+                return <InfluencerProgress product={product} onProductChange={handleProductChange} />;
+            case 'dashboard':
             default:
-                return <InfluencerPerformance />;
+                return <InfluencerPerformance product={product} onProductChange={handleProductChange} />;
         }
     };
 
