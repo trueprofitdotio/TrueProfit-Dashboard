@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
-/* Tailwind's own sans stack, so a `font-sans` utility — which the Proposal
-   workspace and several popovers carry — resolves to the product face instead
+/* Tailwind's own sans stack, so a `font-sans` utility — which several
+   popovers carry — resolves to the product face instead
    of resetting to the system stack. Kept in step with --tp-font by hand;
    @theme takes a literal, not a var(). */
 @theme {
@@ -210,7 +210,6 @@ main button,
 .app-dialog button,
 .app-popover button,
 .tp-filter-menu button,
-.discussion-sidebar button,
 .trendline-sidebar button { font-weight: var(--tp-w-medium); }
 
 main button.tp-chip, .tp-filter-menu button.tp-chip { font-weight: var(--tp-w-medium); }
@@ -919,300 +918,21 @@ body > div[class*="fixed"] > [class*="bg-white"][class*="rounded"] {
   box-shadow: var(--tp-elev-4) !important;
 }
 
-.trendline-sidebar,
-.discussion-sidebar {
+.trendline-sidebar {
   border-color: var(--tp-rule-panel) !important;
   border-radius: 0 !important;
   background: var(--tp-surface) !important;
   box-shadow: var(--tp-elev-4) !important;
 }
 
-.trendline-sidebar-header,
-.discussion-sidebar-header { background: var(--tp-surface) !important; border-bottom: 1px solid var(--tp-rule) !important; }
+.trendline-sidebar-header { background: var(--tp-surface) !important; border-bottom: 1px solid var(--tp-rule) !important; }
 .trendline-growth-row { background: var(--tp-surface-sunken) !important; }
-.discussion-auth { background: var(--tp-surface) !important; }
-
-/* ==========================================================================
-   Discussion sidebar — message feed
-   ========================================================================== */
-
-/* The feed is a recessed channel so the bubbles read as raised cards. */
-.discussion-message-feed { background: var(--tp-surface-sunken) !important; }
-.discussion-composer { border-top: 1px solid var(--tp-rule) !important; background: var(--tp-surface) !important; }
-
-/* Bubbles hold a stable measure so a column of them has one left and right
-   edge, whatever each message contains. */
-.discussion-bubble {
-  width: fit-content;
-  min-width: 96px;
-  max-width: min(84%, 380px);
-  border-radius: var(--tp-r-lg);
-  box-shadow: var(--tp-elev-1);
-}
-/* A message carrying media locks to the album width so image-heavy and
-   text-only bubbles stay on the same grid. */
-.discussion-bubble-media { width: min(84%, 320px); max-width: min(84%, 320px); }
-
-.discussion-bubble-them { border-bottom-left-radius: var(--tp-r-xs); }
-.discussion-bubble-me { border-bottom-right-radius: var(--tp-r-xs); }
-
-/* --- Attachment album: uniform tiles, never ragged ------------------- */
-.tp-album { display: grid; gap: 3px; border-radius: var(--tp-r-sm); overflow: hidden; }
-.tp-album-1 { grid-template-columns: 1fr; }
-.tp-album-2 { grid-template-columns: 1fr 1fr; }
-.tp-album-3 { grid-template-columns: 1fr 1fr 1fr; }
-.tp-album-4 { grid-template-columns: 1fr 1fr; }
-
-.tp-album-tile {
-  position: relative;
-  display: block;
-  width: 100%;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: var(--tp-surface-sunken);
-  overflow: hidden;
-}
-/* On the accent bubble the empty and loading tiles borrow the bubble's own
-   hue instead of punching a white hole through it. The bubble is a bright
-   mint fill, so they darken it rather than lighten it. */
-.tp-album-tile-on-accent { background: rgba(15, 22, 19, 0.1); color: rgba(15, 22, 19, 0.55); }
-.tp-album-tile-on-accent svg { color: currentColor; }
-.tp-album-tile > img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.tp-album-tile[data-interactive="true"] { cursor: zoom-in; }
-.tp-album-tile[data-interactive="true"]:hover > img { opacity: 0.88; }
-.tp-album-tile-more {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(15, 22, 19, 0.6);
-  color: #ffffff;
-  font-size: 16px;
-  font-weight: var(--tp-w-strong);
-  letter-spacing: -0.018em;
-}
-
-/* --- Thread screenshot dock ------------------------------------------- */
-
-/* The feed and the dock share one positioned region so the dock can hold the
-   feed's bottom-right corner, a hair above the composer. It used to sit in the
-   feed's flow, which put it under the last message and left a dead band
-   between it and the composer whenever the thread was short. */
-.discussion-feed-region {
-  position: relative;
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  flex-direction: column;
-}
-
-/* Room at the foot of the feed so the dock never sits on the last bubble. */
-.discussion-feed-region:has(.tp-shotdock) .discussion-message-feed {
-  padding-bottom: 60px;
-  scroll-padding-bottom: 60px;
-}
-
-.tp-shotdock {
-  position: absolute;
-  right: var(--tp-s4);
-  bottom: var(--tp-s3);
-  z-index: 6;
-  display: flex;
-  justify-content: flex-end;
-  max-width: calc(100% - var(--tp-s8));
-  pointer-events: none;   /* the feed keeps its scroll everywhere but the chip */
-}
-.tp-shotdock > * { pointer-events: auto; }
-
-/* Closed: a capsule that covers one corner of one bubble and no more. */
-.tp-shotdock-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 34px;
-  padding: 0 10px 0 11px;
-  border: 1px solid var(--tp-rule-panel);
-  border-radius: var(--tp-r-pill);
-  background: var(--tp-surface);
-  box-shadow: var(--tp-elev-3);
-  color: var(--tp-muted);
-  font-size: 11.5px;
-  font-weight: var(--tp-w-medium);
-  white-space: nowrap;
-  cursor: pointer;
-}
-.tp-shotdock-trigger:hover {
-  border-color: var(--tp-pen-rule);
-  color: var(--tp-pen);
-  box-shadow: var(--tp-elev-3), 0 0 0 3px var(--tp-pen-wash);
-}
-.tp-shotdock-trigger:active { transform: translateY(0); }
-
-/* The three most recent thumbs, shingled, as the capsule's own evidence. */
-.tp-shotdock-peek { display: inline-flex; flex-direction: row-reverse; padding-left: 5px; }
-.tp-shotdock-peek img {
-  width: 22px;
-  height: 22px;
-  margin-left: -5px;
-  border: 1.5px solid var(--tp-surface);
-  border-radius: var(--tp-r-xs);
-  background: var(--tp-surface-sunken);
-  object-fit: cover;
-}
-
-/* Open: the same dock, widened over the full set. */
-.tp-shotdock-panel {
-  display: flex;
-  align-items: center;
-  gap: var(--tp-s3);
-  min-width: 0;
-  max-width: 100%;
-  padding: 7px 7px 7px 12px;
-  border: 1px solid var(--tp-rule-panel);
-  border-radius: var(--tp-r-lg);
-  background: var(--tp-surface);
-  box-shadow: var(--tp-elev-3);
-  animation: tp-shotdock-in var(--tp-dur) var(--tp-ease) both;
-}
-
-@keyframes tp-shotdock-in {
-  from { opacity: 0; transform: translateY(3px); }
-  to   { opacity: 1; transform: none; }
-}
-
-.tp-shotdock-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  flex: none;
-  color: var(--tp-muted);
-  font-size: 11.5px;
-  font-weight: var(--tp-w-medium);
-  white-space: nowrap;
-}
-.tp-shotdock-count {
-  min-width: 17px;
-  padding: 0 5px;
-  border-radius: var(--tp-r-pill);
-  background: var(--tp-accent-soft);
-  color: var(--tp-accent-ink);
-  font-size: 11px;
-  font-weight: var(--tp-w-strong);
-  text-align: center;
-}
-
-.tp-shotdock-track {
-  display: flex;
-  gap: 6px;
-  min-width: 0;
-  flex: 1;
-  overflow-x: auto;
-  padding: 2px 0;
-  scrollbar-width: thin;
-  overscroll-behavior-x: contain;
-}
-.tp-shotdock-track::-webkit-scrollbar { height: 4px; }
-.tp-shotdock-track::-webkit-scrollbar-thumb { border-radius: 2px; background: var(--tp-rule-strong); }
-
-.tp-shotdock-thumb {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 38px;
-  height: 38px;
-  padding: 0;
-  border: 1px solid var(--tp-rule-panel);
-  border-radius: var(--tp-r-xs);
-  background: var(--tp-surface-sunken);
-  overflow: hidden;
-  cursor: zoom-in;
-}
-.tp-shotdock-thumb > img { width: 100%; height: 100%; object-fit: cover; }
-.tp-shotdock-thumb:hover { border-color: var(--tp-accent-strong); }
-.tp-shotdock-thumb:hover > img { opacity: 0.85; }
-.tp-shotdock-thumb:focus-visible { outline: 2px solid var(--tp-accent-ink); outline-offset: 2px; }
-.tp-shotdock-thumb:disabled { cursor: default; }
-
-.tp-shotdock-collapse {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--tp-r-xs);
-  background: transparent;
-  color: var(--tp-meta);
-  cursor: pointer;
-}
-.tp-shotdock-collapse:hover { background: var(--tp-surface-hover); color: var(--tp-ink-2); }
-
-@media (max-width: 700px) {
-  .tp-shotdock { right: var(--tp-s3); max-width: calc(100% - var(--tp-s6)); }
-  .tp-shotdock-label span:not(.tp-shotdock-count) { display: none; }
-}
-
-/* --- Rich-text composer (Tiptap) mirrors bubble rendering ------------- */
-.discussion-editor-content { outline: none !important; }
-.discussion-editor-shell .tiptap:focus-visible,
-.discussion-editor-shell [contenteditable]:focus-visible,
-.discussion-editor-shell .ProseMirror:focus-visible { outline: none !important; }
-.discussion-editor-content p { margin: 0; line-height: 1.6; }
-.discussion-editor-content p + p { margin-top: 0.25rem; }
-.discussion-editor-content strong { font-weight: var(--tp-w-strong); }
-.discussion-editor-content em { font-style: italic; }
-.discussion-editor-content s { text-decoration: line-through; opacity: 0.8; }
-.discussion-editor-content code {
-  background: var(--tp-surface-hover);
-  color: var(--tp-ink);
-  padding: 0.05rem 0.3rem;
-  border-radius: var(--tp-r-xs);
-  font-family: var(--tp-font-mono);
-  font-size: 0.92em;
-}
-.discussion-editor-content pre {
-  background: var(--tp-ink);
-  color: var(--tp-surface);
-  padding: 0.5rem 0.625rem;
-  border-radius: var(--tp-r-sm);
-  margin: 0.375rem 0;
-  overflow-x: auto;
-  font-family: var(--tp-font-mono);
-  font-size: 0.92em;
-}
-.discussion-editor-content pre code { background: none; color: inherit; padding: 0; }
-.discussion-editor-content ul,
-.discussion-editor-content ol { margin: 0.375rem 0; padding-left: 1.1rem; }
-.discussion-editor-content ul { list-style: disc; }
-.discussion-editor-content ol { list-style: decimal; }
-.discussion-editor-content li { margin: 0.1rem 0; }
-.discussion-editor-content li p { margin: 0; }
-.discussion-editor-content blockquote {
-  border-left: 2px solid var(--tp-rule-strong);
-  padding-left: 0.625rem;
-  margin: 0.375rem 0;
-  color: var(--tp-muted);
-  font-style: italic;
-}
-.discussion-editor-content p.is-editor-empty:first-child::before {
-  content: attr(data-placeholder);
-  color: var(--tp-meta);
-  float: left;
-  height: 0;
-  pointer-events: none;
-}
 
 /* ==========================================================================
    Page-level adjustments
    ========================================================================== */
 
-.influencer-performance, .influencer-progress, .influencer-proposal {
+.influencer-performance, .influencer-progress {
   display: flex;
   flex-direction: column;
   gap: var(--tp-s6);
@@ -1258,8 +978,6 @@ body > div[class*="fixed"] > [class*="bg-white"][class*="rounded"] {
   .card, .tp-sheet { border-radius: var(--tp-r-sm); }
   main table tbody td { padding: var(--tp-s3) var(--tp-s3); }
   main table thead th { padding: 10px var(--tp-s3); }
-  .discussion-bubble { max-width: 88%; }
-  .discussion-bubble-media { width: min(88%, 280px); max-width: min(88%, 280px); }
 }
 
 @media (prefers-reduced-motion: reduce) {

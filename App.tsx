@@ -54,17 +54,6 @@ const AppBar: React.FC<{ activeTab: Tab; setActiveTab: (tab: Tab) => void }> = (
 
 const getInitialTab = (): Tab => {
     try {
-        const returnTab = (localStorage.getItem('tp_oauth_return_tab') || sessionStorage.getItem('tp_oauth_return_tab')) as Tab;
-        if (returnTab && ['affiliate', 'influencer'].includes(returnTab)) {
-            return returnTab;
-        }
-        const returnUrl = localStorage.getItem('tp_oauth_return_url') || sessionStorage.getItem('tp_oauth_return_url');
-        if (returnUrl) {
-            try {
-                const parsedUrl = new URL(returnUrl, window.location.origin);
-                if (parsedUrl.pathname.startsWith('/influencer')) return 'influencer';
-            } catch (e) {}
-        }
         const path = window.location.pathname;
         if (path.startsWith('/influencer')) return 'influencer';
         const params = new URLSearchParams(window.location.search);
@@ -89,27 +78,6 @@ const App: React.FC = () => {
   };
 
   useEffect(() => {
-      // Check for OAuth return URL restoration
-      try {
-          const savedUrl = localStorage.getItem('tp_oauth_return_url') || sessionStorage.getItem('tp_oauth_return_url');
-          const savedKolId = localStorage.getItem('tp_oauth_return_kol_id') || sessionStorage.getItem('tp_oauth_return_kol_id');
-
-          if (savedUrl) {
-              const urlObj = new URL(savedUrl, window.location.origin);
-              if (urlObj.origin === window.location.origin && window.location.pathname === '/') {
-                  const targetPath = urlObj.pathname + urlObj.search + window.location.hash;
-                  window.history.replaceState({}, '', targetPath);
-                  if (urlObj.pathname.startsWith('/influencer')) {
-                      setActiveTabState('influencer');
-                  }
-              }
-          } else if (savedKolId && window.location.pathname === '/') {
-              const targetPath = `/influencer/proposal?kolId=${savedKolId}` + window.location.hash;
-              window.history.replaceState({}, '', targetPath);
-              setActiveTabState('influencer');
-          }
-      } catch (e) {}
-
       const handlePopState = () => {
           const path = window.location.pathname;
           setActiveTabState(path.startsWith('/influencer') ? 'influencer' : 'affiliate');

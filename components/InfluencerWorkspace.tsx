@@ -1,25 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import InfluencerPerformance from './InfluencerPerformance';
 import InfluencerProgress from './InfluencerProgress';
-import InfluencerProposal from './InfluencerProposal';
 
-type SubTab = 'dashboard' | 'progress' | 'proposal';
+type SubTab = 'dashboard' | 'progress';
 
 const parseSubTabFromUrl = (): SubTab => {
     try {
-        const savedKolId = localStorage.getItem('tp_oauth_return_kol_id') || sessionStorage.getItem('tp_oauth_return_kol_id');
-        if (savedKolId) return 'proposal';
-
         const path = window.location.pathname;
         const parts = path.split('/').filter(Boolean);
         if (parts[0] === 'influencer') {
             const sub = parts[1] as SubTab;
-            if (['dashboard', 'progress', 'proposal'].includes(sub)) {
+            if (['dashboard', 'progress'].includes(sub)) {
                 return sub;
             }
         }
-        const params = new URLSearchParams(window.location.search);
-        if (params.get('kolId')) return 'proposal';
     } catch (e) {}
     return 'dashboard';
 };
@@ -49,7 +43,6 @@ const InfluencerWorkspace: React.FC = () => {
     const tabs: { id: SubTab; label: string }[] = [
         { id: 'dashboard', label: 'Dashboard' },
         { id: 'progress', label: 'Progress' },
-        { id: 'proposal', label: 'Proposal' },
     ];
 
     const renderContent = () => {
@@ -58,8 +51,6 @@ const InfluencerWorkspace: React.FC = () => {
                 return <InfluencerPerformance />;
             case 'progress':
                 return <InfluencerProgress />;
-            case 'proposal':
-                return <InfluencerProposal />;
             default:
                 return <InfluencerPerformance />;
         }

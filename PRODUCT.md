@@ -27,7 +27,7 @@ Unifies two sources that no single tool shows together: Trackdesk affiliate/clic
 
 ## Capabilities and Constraints
 - Internal-only tool for TrueProfit's own affiliate team, managers, and partners. Affiliates and partners are analyzed in the data but do not log in or view the dashboard themselves; there is no external/customer-facing use case to support.
-- Read-oriented for affiliate data: it displays Trackdesk figures and does not edit them. Influencer deals, proposals and discussion threads are editable in place.
+- Read-oriented for affiliate data: it displays Trackdesk figures and does not edit them. Influencer deals — the product, the package, the agreed content count and the reported videos — are editable in place.
 
 ## Brand Personality
 Precise and instrument-like. The product reads as measuring equipment rather than as a report: a ruled working ground, one ink, and figures given the room to be compared rather than decorated.
