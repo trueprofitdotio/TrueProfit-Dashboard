@@ -154,6 +154,19 @@ export interface MerchantDetailsData {
 }
 
 
+// --- Products ---------------------------------------------------------------
+
+/* The influencer side covers two products. The vocabulary lives here rather
+   than in either component because the progress table and the dashboard both
+   filter on it, and a third product should mean editing one list and the
+   `collaborations_product_check` constraint that mirrors it. */
+export const PRODUCTS = ['TrueProfit', 'Proveny'] as const;
+export type Product = typeof PRODUCTS[number];
+
+/** What a deal with no product recorded is: every row predates Proveny. */
+export const DEFAULT_PRODUCT: Product = 'TrueProfit';
+
+
 // --- Supabase Types ---
 
 export interface Kol {

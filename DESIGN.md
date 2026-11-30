@@ -280,7 +280,7 @@ Primary: pen fill, white label, 3px radius, 34px tall, flat elevation, darkening
 
 ### Chips
 
-`tp-chip` is the single classification form: 24px tall, 2px radius, 12px/500, a hairline edge and a soft field. Variants are `positive`, `danger`, `warning`, `info`, `accent`, and a neutral default. Status, tier and platform tags all use it — there is no second badge shape, and a platform name takes the neutral chip rather than borrowing a semantic colour.
+`tp-chip` is the single classification form: 24px tall, 2px radius, 12px/500, a hairline edge and a soft field. Variants are `positive`, `danger`, `warning`, `info`, `accent`, and a neutral default. Status, tier, product and platform tags all use it — there is no second badge shape, and a name that only says which thing this is, a product or a platform, takes the neutral chip rather than borrowing a semantic colour.
 
 **Deal status is a derived ladder, not a free-text field.** `Not Started` → `In Progress` → `Nth Content Aired` → `All Content Aired` → `All Done`, computed from the reported videos and the payment progress every time it renders. The aired rungs warm from yellow through orange to violet as a deal approaches its agreed count (`tp-chip-aired-1` … `-5`, then `tp-chip-aired-all`), so progress is readable down a column without stopping to read each label. Every rung keeps dark text on a pale field, so the hue carries position and never contrast.
 

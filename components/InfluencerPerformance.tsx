@@ -2,9 +2,10 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import { supabaseClient } from '../services/supabaseClient';
-import { DateRange, Video, VideoPerformanceData, TrendlineData, Kol, OverviewStats } from '../types';
+import { DateRange, Video, VideoPerformanceData, TrendlineData, Kol, OverviewStats, PRODUCTS, DEFAULT_PRODUCT } from '../types';
 import DateRangePicker from './DateRangePicker';
 import KOLCell from './KOLCell';
+import { getYouTubeVideoId } from '../services/youtubeService';
 import { PALETTE, CHART_INK, CHART_FONT } from '../constants';
 import { 
     getPresetDateRange, 
@@ -336,6 +337,8 @@ interface FiltersProps {
     kolsList: Kol[];
     selectedKolId: string;
     setSelectedKolId: (id: string) => void;
+    selectedProduct: string;
+    setSelectedProduct: (product: string) => void;
 }
 
 const Filters: React.FC<FiltersProps> = ({ 
@@ -349,17 +352,46 @@ const Filters: React.FC<FiltersProps> = ({
     setCompareType,
     kolsList,
     selectedKolId,
-    setSelectedKolId
+    setSelectedKolId,
+    selectedProduct,
+    setSelectedProduct
 }) => {
     const handlePresetSelect = (preset: string) => setDateRange(getPresetDateRange(preset));
     const handleRangeChange = (range: { from: Date; to: Date }) => setDateRange({ from: range.from, to: range.to});
 
     return (
         <div className="influencer-filters card p-6 space-y-6">
-             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
                 <div className="md:col-span-2 lg:col-span-2">
                     <label className="tp-field-label">Time range</label>
                     <DateRangePicker value={dateRange} onChange={handleRangeChange} onPresetSelect={handlePresetSelect} />
+                </div>
+                {/* Product.
+
+                    The same select the KOL filter uses, because it answers the
+                    same kind of question — narrow this view to one slice —
+                    and a second kind of control beside it would say the two
+                    were different in a way they are not. */}
+                <div>
+                    <label className="tp-field-label">Product</label>
+                    <div className="relative">
+                        <select
+                            value={selectedProduct}
+                            onChange={(e) => setSelectedProduct(e.target.value)}
+                            data-filter-select
+                            className="filter-select tp-filter-trigger w-full appearance-none pr-9 text-[13px]"
+                        >
+                            <option value="">All products</option>
+                            {PRODUCTS.map((product) => (
+                                <option key={product} value={product}>
+                                    {product}
+                                </option>
+                            ))}
+                        </select>
+                        <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-[var(--tp-faint)]">
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" /></svg>
+                        </div>
+                    </div>
                 </div>
                 <div>
                     <label className="tp-field-label">KOL</label>
@@ -869,6 +901,17 @@ const InfluencerPerformance: React.FC = () => {
     const [error, setError] = useState<string | null>(null);
     const [kolsList, setKolsList] = useState<Kol[]>([]);
     const [selectedKolId, setSelectedKolId] = useState<string>('');
+    const [selectedProduct, setSelectedProduct] = useState<string>('');
+    /* Which product each video belongs to, keyed by its URL and by its
+       YouTube id — both, because a deal's reported link and the stored
+       `video_url` are typed by different people and rarely match character
+       for character.
+
+       The deal is the only place a product is recorded, and a deal's reported
+       videos are the ones it paid for, so a video's product is the product of
+       the deal that reported it. A video no deal reports is TrueProfit: every
+       video in this table predates Proveny. */
+    const [productByVideo, setProductByVideo] = useState<Map<string, string>>(new Map());
     const [rawCurrentData, setRawCurrentData] = useState<VideoPerformanceData[]>([]);
     const [rawPreviousData, setRawPreviousData] = useState<VideoPerformanceData[]>([]);
     const [prevDateRange, setPrevDateRange] = useState<DateRange | null>(null);
@@ -899,6 +942,37 @@ const InfluencerPerformance: React.FC = () => {
         };
         fetchKols();
     }, []);
+
+    useEffect(() => {
+        const fetchDealProducts = async () => {
+            const { data, error } = await supabaseClient
+                .from('collaborations')
+                .select('product, report_links');
+            if (error || !data) return;
+
+            const map = new Map<string, string>();
+            data.forEach((row: { product?: string | null; report_links?: string | null }) => {
+                const product = row.product || DEFAULT_PRODUCT;
+                const urls: string[] = (row.report_links || '').match(/(https?:\/\/[^\s,]+)/g) || [];
+                urls.forEach(url => {
+                    const trimmed = url.trim();
+                    map.set(trimmed, product);
+                    const ytId = getYouTubeVideoId(trimmed);
+                    if (ytId) map.set(`yt:${ytId}`, product);
+                });
+            });
+            setProductByVideo(map);
+        };
+        fetchDealProducts();
+    }, []);
+
+    const productOfVideo = useCallback((video: { video_url?: string | null }) => {
+        const url = (video.video_url || '').trim();
+        if (url && productByVideo.has(url)) return productByVideo.get(url) as string;
+        const ytId = getYouTubeVideoId(url);
+        if (ytId && productByVideo.has(`yt:${ytId}`)) return productByVideo.get(`yt:${ytId}`) as string;
+        return DEFAULT_PRODUCT;
+    }, [productByVideo]);
 
     const setSidebarState = (open: boolean) => {
         if (open) {
@@ -1023,19 +1097,20 @@ const InfluencerPerformance: React.FC = () => {
             return { filteredVideos: [], kolPerformance: [], overviewStats: null };
         }
         
-        const previousFiltered = selectedKolId
-            ? rawPreviousData.filter(v => v.kol_id === selectedKolId)
-            : rawPreviousData;
+        const inScope = (v: VideoPerformanceData) =>
+            (!selectedKolId || v.kol_id === selectedKolId) &&
+            (!selectedProduct || productOfVideo(v) === selectedProduct);
+
+        const previousFiltered = rawPreviousData.filter(inScope);
 
         // A growth figure on its own says nothing about whether a video is
         // speeding up or dying. Every video carries the same measure from the
         // period before, so each table can print the change beside it.
         const prevGrowthByVideo = new Map(previousFiltered.map(v => [v.id, v.viewGrowth]));
 
-        const currentFiltered = (selectedKolId
-            ? rawCurrentData.filter(v => v.kol_id === selectedKolId)
-            : rawCurrentData
-        ).map(v => ({ ...v, prevViewGrowth: prevGrowthByVideo.get(v.id) ?? 0 }));
+        const currentFiltered = rawCurrentData
+            .filter(inScope)
+            .map(v => ({ ...v, prevViewGrowth: prevGrowthByVideo.get(v.id) ?? 0 }));
             
         // --- Previous Period KOL Growth Aggregation ---
         const prevGrowthByKol = new Map<string, number>();
@@ -1121,7 +1196,7 @@ const InfluencerPerformance: React.FC = () => {
             kolPerformance: aggregatedKolData,
             overviewStats: { current: currentStats, previous: prevStats, vsDateRange: currentPrevDateRange }
         };
-    }, [rawCurrentData, rawPreviousData, selectedKolId, dateRange, prevDateRange]);
+    }, [rawCurrentData, rawPreviousData, selectedKolId, selectedProduct, productOfVideo, dateRange, prevDateRange]);
 
     const { recentVideos, topPerformingVideos } = React.useMemo(() => {
         const recentVids = [...filteredVideos].sort((a, b) => new Date(b.released_date).getTime() - new Date(a.released_date).getTime()).slice(0, 10);
@@ -1146,6 +1221,8 @@ const InfluencerPerformance: React.FC = () => {
                         kolsList={kolsList}
                         selectedKolId={selectedKolId}
                         setSelectedKolId={setSelectedKolId}
+                        selectedProduct={selectedProduct}
+                        setSelectedProduct={setSelectedProduct}
                     />
                     {loading && <Loader />}
                     {error && <div className="card flex items-start gap-2.5 p-4 text-[13px] font-medium text-[var(--tp-danger)] animate-in fade-in duration-300" role="alert"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--tp-danger)]" /><span>{error}</span></div>}
